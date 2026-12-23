@@ -1,3 +1,13 @@
+---
+title: Company Brain
+emoji: ⚡
+colorFrom: gray
+colorTo: zinc
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # Company Brain (SkillForge) for Hermes Agent
 
 Turn messy company knowledge (meeting notes, Slack exports, SOPs) into **human-approved, executable `SKILL.md` skills** for [Hermes Agent](https://github.com/NousResearch/hermes-agent).
