@@ -1,74 +1,46 @@
-"""
-Hugging Face Spaces (Gradio) entrypoint for Company Brain (SkillForge).
-Reuses the exact compiler logic from backend/server.py (Groq + local fallback).
-"""
-
-from __future__ import annotations
-
+"""Stateless public demo; no provider credentials, database or agent execution."""
 import os
-import sys
-from pathlib import Path
-
 import gradio as gr
+from company_brain import compile_skill_locally, build_skill_markdown
 
-ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT / "backend"))
+SAMPLE = """1. Confirm the new client's project scope and named primary contact.
+2. Create an onboarding checklist and assign an owner to each task.
+3. Always require account-owner approval before inviting external users.
+4. Never include passwords or payment details in the welcome email.
+5. Record the completion date and escalate any unresolved blocking issues."""
+TYPES = ["sop-doc", "meeting-notes", "chat-thread", "email-thread", "notes"]
+MAX_INPUT = 24000
 
-import server  # noqa: E402
-
-server.load_env_file()
-server.init_db()
-
-SAMPLE_SOP = """1. Check the customer's invoice ID and purchase date in billing logs.
-2. Verify whether the request is within the 30-day refund window.
-3. If the refund amount is under $250, approve it and issue a confirmation email.
-4. Always require manager approval before issuing any refund over $250.
-5. Never share internal billing notes or other customer data in the reply.
-6. Log the ticket ID, amount, and final decision in the weekly ops digest."""
-
-
-def compile_sop(title: str, source_type: str, content: str) -> tuple[str, str]:
-    title = (title or "").strip()
-    content = (content or "").strip()
+def compile_demo(title, content, source_type):
+    title, content = (title or "").strip(), (content or "").strip()
     if not content:
-        return "⚠️ Please paste some meeting notes, a Slack thread, or an SOP first.", ""
-    if not title:
-        title = content.splitlines()[0][:60]
+        return "Enter source notes to compile a draft.", ""
+    if len(content) > MAX_INPUT or len(title) > 200:
+        return "Use at most 24,000 source characters and 200 title characters.", ""
+    if source_type not in TYPES:
+        return "Select a supported source type.", ""
+    skill = compile_skill_locally(title, content, source_type)
+    return "Draft generated. Review every instruction before installing it.", build_skill_markdown(**skill)
 
-    llm_result, llm_error = server.compile_skill_with_llm(title, content, source_type)
-    compiled = llm_result or server.compile_skill_locally(title, content, source_type)
-    cfg = server.get_llm_config()
-    if llm_result and cfg:
-        status = f"✅ Compiled with **{cfg[0]}** (`{cfg[3]}`)"
-    elif llm_error:
-        status = f"⚠️ Used local fallback ({llm_error})"
-    else:
-        status = "ℹ️ Compiled with **local rule engine** (add `GROQ_API_KEY` in Space Secrets to enable Groq)"
-
-    skill_md = server.build_skill_markdown(compiled["name"], compiled["description"], compiled["body"])
-    return status, skill_md
-
-
-with gr.Blocks(title="Company Brain — SkillForge for Hermes") as demo:
-    gr.Markdown(
-        "# ☤ Company Brain (SkillForge)\n"
-        "Turn messy meeting notes, Slack threads, and SOPs into clean, human-approved "
-        "**`SKILL.md`** skills for **Hermes Agent**."
-    )
+with gr.Blocks(title="Company Brain | Skill Compiler") as demo:
+    gr.Markdown("# Company Brain\nTurn operational notes into portable **Agent Skills**.")
+    gr.Markdown("Public rule-based demo. Use fictional or non-confidential inputs only. "
+                "No LLM calls, no agent execution, and no application-level storage of your notes.")
     with gr.Row():
-        title_in = gr.Textbox(label="Workflow Title", value="Refund Request Escalation SOP")
-        source_in = gr.Dropdown(
-            label="Source Type",
-            choices=["slack-thread", "meeting-notes", "sop-doc", "email-thread"],
-            value="slack-thread",
-        )
-    content_in = gr.Textbox(label="Raw Knowledge", lines=8, value=SAMPLE_SOP)
-    compile_btn = gr.Button("Compile Draft SKILL.md", variant="primary")
-    status_out = gr.Markdown()
-    skill_out = gr.Code(label="Generated SKILL.md", language="markdown")
-
-    compile_btn.click(fn=compile_sop, inputs=[title_in, source_in, content_in], outputs=[status_out, skill_out])
-
+        with gr.Column():
+            gr.Markdown("### Source")
+            title_in = gr.Textbox(label="Workflow title", value="Client Onboarding")
+            kind_in = gr.Dropdown(label="Source type", choices=TYPES, value="sop-doc")
+            content_in = gr.Textbox(label="Source notes", value=SAMPLE, lines=12)
+            run = gr.Button("Compile draft", variant="primary")
+        with gr.Column():
+            gr.Markdown("### Skill draft")
+            status = gr.Textbox(label="Status", interactive=False)
+            result = gr.Textbox(label="SKILL.md", lines=18, interactive=True)
+            gr.Markdown("Copy the reviewed draft into a matching skill folder. "
+                        "[Installation and local approval inbox](https://github.com/MuhammadAsim8528/company-brain) · "
+                        "[Agent Skills specification](https://agentskills.io/)")
+    run.click(compile_demo, [title_in, content_in, kind_in], [status, result], api_name="compile")
 
 if __name__ == "__main__":
-    demo.launch(server_name="0.0.0.0", server_port=int(os.getenv("PORT", "7860")))
+    demo.launch(server_name="0.0.0.0", server_port=int(os.getenv("PORT", "7860")), show_error=False)

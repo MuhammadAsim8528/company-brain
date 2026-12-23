@@ -1,4 +1,4 @@
-﻿"""
+"""
 Company Brain (SkillForge) MVP Backend.
 Zero-dependency Python 3 server (sqlite3 + http.server) that:
 1. Ingests raw company knowledge (.md, .txt, .json, or pasted text).
@@ -6,15 +6,17 @@ Zero-dependency Python 3 server (sqlite3 + http.server) that:
    - Uses an OpenAI-compatible endpoint if OPENAI_API_KEY is set.
    - Falls back to a deterministic local compiler so it works offline with zero setup.
 3. Provides a Human-in-the-Loop Approval Inbox API.
-4. Exports approved skills directly into hermes-agent-main/skills/company-brain/<slug>/SKILL.md.
+4. Exports reviewed skills into a configurable skill directory.
 """
 
 from __future__ import annotations
 
 import json
+import hmac
 import os
 import re
 import sqlite3
+import sys
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -26,6 +28,8 @@ from urllib.parse import parse_qs, urlparse
 
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = BASE_DIR.parent
+sys.path.insert(0, str(PROJECT_DIR))
+from company_brain.compiler import build_skill_markdown, compile_skill_locally, slugify
 FRONTEND_DIR = PROJECT_DIR / "frontend"
 DATA_DIR = PROJECT_DIR / "data"
 INBOX_DIR = PROJECT_DIR / "inbox"
@@ -33,9 +37,10 @@ ENV_FILE = PROJECT_DIR / ".env"
 DB_PATH = DATA_DIR / "company_brain.db"
 
 # Export directly into the attached Hermes Agent repo's skills directory (or override in Docker/cloud)
-HERMES_SKILLS_DIR = Path(
-    os.getenv("HERMES_SKILLS_DIR", str(PROJECT_DIR.parent / "hermes-agent-main" / "skills" / "company-brain"))
-)
+# Prefer a portable output directory; retain existing Hermes installation compatibility.
+legacy_candidates = [PROJECT_DIR.parent / "skills" / "company-brain", PROJECT_DIR.parent / "hermes-agent-main" / "skills" / "company-brain"]
+legacy_default = next((p for p in legacy_candidates if p.is_dir()), PROJECT_DIR / "exported-skills")
+HERMES_SKILLS_DIR = Path(os.getenv("COMPANY_BRAIN_SKILLS_DIR") or os.getenv("HERMES_SKILLS_DIR") or str(legacy_default))
 
 
 def load_env_file() -> None:
@@ -102,11 +107,6 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def slugify(text: str) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
-    return slug[:60] or "company-skill"
-
-
 def init_db() -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(DB_PATH) as conn:
@@ -149,57 +149,6 @@ def init_db() -> None:
         conn.commit()
 
 
-def build_skill_markdown(name: str, description: str, body: str) -> str:
-    safe_desc = description.replace("\n", " ").strip()
-    return f"---\nname: {slugify(name)}\ndescription: {safe_desc}\n---\n\n{body.strip()}\n"
-
-
-def compile_skill_locally(title: str, content: str, source_type: str) -> dict[str, str]:
-    """Deterministic fallback compiler that extracts steps & rules into SKILL.md format."""
-    lines = [ln.strip() for ln in content.splitlines() if ln.strip()]
-    action_lines = []
-    guardrail_lines = []
-
-    guardrail_keywords = ("never", "do not", "don't", "must not", "always", "only", "require", "approval", "avoid")
-    for ln in lines:
-        cleaned = re.sub(r"^[-*â€¢\d.)\]]+\s*", "", ln).strip()
-        if not cleaned or len(cleaned) < 8:
-            continue
-        low = cleaned.lower()
-        if any(k in low for k in guardrail_keywords):
-            guardrail_lines.append(cleaned)
-        else:
-            action_lines.append(cleaned)
-
-    if not action_lines:
-        action_lines = [ln[:240] for ln in lines[:6]]
-
-    steps_md = "\n".join(f"{i + 1}. {step}" for i, step in enumerate(action_lines[:10]))
-    if guardrail_lines:
-        guardrails_md = "\n".join(f"- {g}" for g in guardrail_lines[:6])
-    else:
-        guardrails_md = (
-            "- Ask for human confirmation before sending external messages or modifying production data.\n"
-            "- Log source context and any exceptions clearly."
-        )
-
-    skill_name = title.strip() or (lines[0][:50] if lines else "Extracted Company SOP")
-    description = f"Compiled from {source_type}: {skill_name}. Use when executing this recurring company workflow."
-    body = (
-        f"# {skill_name}\n\n"
-        f"## When to Use\n"
-        f"Trigger this skill whenever a request involves **{skill_name}**.\n\n"
-        f"## Procedure\n"
-        f"{steps_md}\n\n"
-        f"## Guardrails & Rules\n"
-        f"{guardrails_md}\n\n"
-        f"## Source Reference\n"
-        f"- Origin: `{source_type}` â€” *{title}*\n"
-        f"- Compiled: {utc_now()}\n"
-    )
-    return {"name": skill_name, "description": description, "body": body}
-
-
 NON_CHAT_KEYWORDS = ("whisper", "orpheus", "prompt-guard", "safeguard", "tts", "embed")
 
 
@@ -216,7 +165,7 @@ def compile_skill_with_llm(title: str, content: str, source_type: str) -> tuple[
     provider, api_key, base_url, model = cfg
 
     system_prompt = (
-        "You convert raw company notes, Slack threads, or SOPs into a single reusable Hermes Agent SKILL.md. "
+        "You convert raw company notes, Slack threads, or SOPs into a single reusable agent-agnostic SKILL.md. "
         "Respond strictly with valid JSON containing keys: name, description, body. "
         "The body must be clean Markdown with sections: When to Use, Procedure, Guardrails & Rules."
     )
@@ -277,7 +226,7 @@ class CompanyBrainHandler(BaseHTTPRequestHandler):
 
     def _serve_static(self, rel_path: str) -> None:
         target = (FRONTEND_DIR / rel_path).resolve()
-        if not str(target).startswith(str(FRONTEND_DIR.resolve())) or not target.is_file():
+        if not target.is_relative_to(FRONTEND_DIR.resolve()) or not target.is_file():
             target = FRONTEND_DIR / "index.html"
         content_types = {
             ".html": "text/html; charset=utf-8",
@@ -443,9 +392,12 @@ class CompanyBrainHandler(BaseHTTPRequestHandler):
 
         if path == "/api/webhook/ingest":
             expected_secret = os.getenv("WEBHOOK_SECRET", "").strip()
+            if not expected_secret:
+                self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "Webhook disabled. Configure WEBHOOK_SECRET."})
+                return
             if expected_secret:
                 provided = (self.headers.get("X-Webhook-Secret", "") or "").strip()
-                if provided != expected_secret:
+                if not hmac.compare_digest(provided, expected_secret):
                     self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid X-Webhook-Secret header."})
                     return
             try:
@@ -626,6 +578,9 @@ class CompanyBrainHandler(BaseHTTPRequestHandler):
                 skill_dir = HERMES_SKILLS_DIR / slug
                 skill_dir.mkdir(parents=True, exist_ok=True)
                 out_file = skill_dir / "SKILL.md"
+                if out_file.exists() and str(out_file) != row["exported_path"]:
+                    self._send_json(HTTPStatus.CONFLICT, {"error": "A different skill already uses this directory. Choose a unique name before approving."})
+                    return
                 out_file.write_text(
                     build_skill_markdown(row["name"], row["description"], row["body"]),
                     encoding="utf-8",
@@ -674,7 +629,7 @@ class CompanyBrainHandler(BaseHTTPRequestHandler):
                 now = utc_now()
                 slug = slugify(compiled["name"])
                 conn.execute(
-                    "UPDATE skills SET name = ?, slug = ?, description = ?, body = ?, updated_at = ? WHERE id = ?",
+                    "UPDATE skills SET name = ?, slug = ?, description = ?, body = ?, status = 'pending', updated_at = ? WHERE id = ?",
                     (compiled["name"], slug, compiled["description"], compiled["body"], now, skill_id),
                 )
                 conn.commit()
@@ -773,7 +728,7 @@ class CompanyBrainHandler(BaseHTTPRequestHandler):
             slug = slugify(name)
             now = utc_now()
             conn.execute(
-                "UPDATE skills SET name = ?, slug = ?, description = ?, body = ?, updated_at = ? WHERE id = ?",
+                "UPDATE skills SET name = ?, slug = ?, description = ?, body = ?, status = 'pending', updated_at = ? WHERE id = ?",
                 (name, slug, description, body, now, skill_id),
             )
             conn.commit()
@@ -791,10 +746,14 @@ class CompanyBrainHandler(BaseHTTPRequestHandler):
 
 
 def run_server(port: int = 8765) -> None:
+    global HERMES_SKILLS_DIR
     load_env_file()
+    HERMES_SKILLS_DIR = Path(os.getenv("COMPANY_BRAIN_SKILLS_DIR") or os.getenv("HERMES_SKILLS_DIR") or str(legacy_default))
     init_db()
     INBOX_DIR.mkdir(parents=True, exist_ok=True)
     host = os.getenv("HOST", "127.0.0.1")
+    if host not in {"127.0.0.1", "localhost", "::1"} and os.getenv("COMPANY_BRAIN_ALLOW_PRIVATE_NETWORK") != "1":
+        raise SystemExit("The local approval inbox is single-user. For trusted private networking only, set COMPANY_BRAIN_ALLOW_PRIVATE_NETWORK=1; do not expose it publicly.")
     server = ThreadingHTTPServer((host, port), CompanyBrainHandler)
     cfg = get_llm_config()
     print(f"Company Brain (SkillForge) running at http://{host}:{port}")
@@ -806,3 +765,4 @@ def run_server(port: int = 8765) -> None:
 
 if __name__ == "__main__":
     run_server(int(os.getenv("PORT", "8765")))
+

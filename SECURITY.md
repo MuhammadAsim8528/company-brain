@@ -1,9 +1,14 @@
-# Security Policy
+# Security policy
 
-## Secret Management
-- Never commit `.env` or API keys (`GROQ_API_KEY`, `OPENAI_API_KEY`, `WEBHOOK_SECRET`).
-- `.env`, `data/`, `inbox/processed/`, and `exported-skills/` are ignored via `.gitignore`.
-- Set `WEBHOOK_SECRET` in production so `POST /api/webhook/ingest` requires the `X-Webhook-Secret` header.
+Company Brain is currently a single-user local application and early public compiler preview.
 
-## Human-in-the-Loop Safety
-- No compiled skill is exported to Hermes Agent without explicit human approval in the Approval Inbox.
+- **Do not publish the approval inbox to an untrusted network.** Its APIs do not provide tenant isolation or user authentication.
+- The public Gradio demo does not call an LLM, persist notes at the app layer, execute generated instructions, or install files in agents. Use synthetic/non-confidential information only.
+- Never commit API keys, databases, processed inbox data or exported skills. Use local environment variables or a protected secret store.
+- Set a strong, unique `WEBHOOK_SECRET` before enabling webhook ingestion. The webhook rejects unauthenticated requests, but this does not secure the rest of the API.
+- Inputs and model output are untrusted. Review each draft against the original source; approval is not a sandbox or a guarantee of safety. Do not grant skills unrestricted tools.
+- Groq/OpenAI-assisted compilation sends source text to the selected provider.
+
+Report suspected vulnerabilities through a private GitHub security advisory if available. Do not post credentials or confidential documents in a public issue.
+
+Editing or recompiling marks a draft pending again. Previously exported files remain on disk until explicitly replaced or removed; manage installed skills in the target agent.

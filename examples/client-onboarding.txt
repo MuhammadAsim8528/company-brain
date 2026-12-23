@@ -1,0 +1,5 @@
+1. Confirm the approved project scope and primary point of contact.
+2. Create the onboarding checklist and assign owners.
+3. Always require account-owner approval before inviting external users.
+4. Never include credentials or payment details in welcome messages.
+5. Record completion and escalate unresolved blockers.

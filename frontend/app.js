@@ -119,7 +119,7 @@ function renderDetail() {
     detailPaneEl.innerHTML = `
       <div class="empty-state">
         <h2>No skill selected</h2>
-        <p>Click <strong>+ Ingest Knowledge</strong> to paste meeting notes, Slack threads, or SOPs and compile your first Hermes skill.</p>
+        <p>Click <strong>+ Ingest Knowledge</strong> to paste meeting notes, Slack threads, or SOPs and compile your first agent skill.</p>
         <button id="empty-sample-btn" class="btn btn-secondary">Load Sample SOP</button>
       </div>`;
     document.getElementById("empty-sample-btn")?.addEventListener("click", openIngestWithSample);
@@ -145,7 +145,7 @@ function renderDetail() {
     <div class="form-grid">
       ${
         skill.exported_path
-          ? `<div class="export-box"><strong>Exported to Hermes:</strong> ${escapeHtml(skill.exported_path)}</div>`
+          ? `<div class="export-box"><strong>Exported to:</strong> ${escapeHtml(skill.exported_path)}</div>`
           : ""
       }
       <label>
@@ -153,7 +153,7 @@ function renderDetail() {
         <input id="edit-name" type="text" value="${escapeHtml(skill.name)}" />
       </label>
       <label>
-        Description (used by Hermes for routing)
+        Description (used by agents for skill discovery)
         <input id="edit-desc" type="text" value="${escapeHtml(skill.description)}" />
       </label>
       <label>
@@ -206,7 +206,7 @@ function renderDetail() {
     const res = await fetch(`/api/skills/${skill.id}/approve`, { method: "POST" });
     const data = await res.json();
     if (res.ok) {
-      showToast(`Approved & exported to Hermes: ${data.skill.slug}/SKILL.md`);
+      showToast(`Approved & exported: ${data.skill.slug}/SKILL.md`);
       await loadSkills();
     } else {
       showToast(data.error || "Failed to approve skill.");
@@ -400,3 +400,4 @@ document.getElementById("settings-form").addEventListener("submit", async (e) =>
 
 fetchHealth();
 loadSkills();
+

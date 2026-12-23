@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "company-brain-skillforge"
+version = "0.4.0"
+description = "Compile operating procedures into portable, reviewable Agent Skills."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "Muhammad Asim Hassan"}]
+dependencies = []
+keywords = ["agent-skills", "sop", "workflow", "knowledge-management"]
+classifiers = ["Development Status :: 3 - Alpha", "Programming Language :: Python :: 3", "Operating System :: OS Independent"]
+
+[project.urls]
+Homepage = "https://github.com/MuhammadAsim8528/company-brain"
+Issues = "https://github.com/MuhammadAsim8528/company-brain/issues"
+Demo = "https://huggingface.co/spaces/Asimhassan/company-brain"
+
+[project.scripts]
+company-brain = "company_brain.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["company_brain*"]

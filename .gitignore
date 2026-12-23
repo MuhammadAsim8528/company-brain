@@ -4,3 +4,11 @@ __pycache__/
 data/
 inbox/processed/
 exported-skills/
+
+
+# Distribution artifacts
+build/
+dist/
+*.egg-info/
+.venv/
+.pytest_cache/

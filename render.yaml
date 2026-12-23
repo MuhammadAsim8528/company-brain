@@ -1,4 +1,4 @@
-services:
+# Legacy template: full approval inbox is not suitable for public exposure.\n# Startup now fails closed on public interfaces unless explicitly opted in.\nservices:
   - type: web
     name: company-brain
     runtime: docker

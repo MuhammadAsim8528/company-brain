@@ -2,11 +2,15 @@ services:
   company-brain:
     build: .
     ports:
-      - "8765:8765"
+      - "127.0.0.1:8765:8765"
+    environment:
+      COMPANY_BRAIN_ALLOW_PRIVATE_NETWORK: "1"
     env_file:
-      - .env
+      - path: .env
+        required: false
     volumes:
       - ./data:/app/data
       - ./inbox:/app/inbox
       - ./exported-skills:/app/exported-skills
     restart: unless-stopped
+
