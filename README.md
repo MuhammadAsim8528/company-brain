@@ -14,11 +14,11 @@ Company Brain turns SOPs, meeting notes, chat exports and similar documents into
 | --- | --- |
 | Local web app | Ingest, review, edit, approve, reject and export skills on your computer |
 | Python package / CLI | Deterministic draft compiler; no external runtime dependencies |
-| Hugging Face demo | Public stateless compiler; synthetic or non-confidential inputs only |
+| Hugging Face demo | Free browser-only rule-based compiler; no provider calls |
 | Provider integration | Optional Groq or OpenAI-compatible compilation in the local app |
 | Private webhook | Optional ingestion via your own automation tools and a configured secret |
 
-The application does not execute generated skills. Outputs require knowledgeable human review. This is an early preview, not an enterprise multi-tenant platform.
+The public static demo runs its rule-based compiler entirely client-side. The application does not execute generated skills. Outputs require knowledgeable human review. This is an early preview, not an enterprise multi-tenant platform.
 
 ## Quick start
 

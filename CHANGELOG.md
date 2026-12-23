@@ -10,3 +10,7 @@
 - Add regression tests, packaging metadata, and CI/release configuration.
 
 This preview does not implement multi-tenant authentication, automated skill execution, or marketplace publishing.
+
+### Public demo hosting follow-up
+
+The live preview uses a browser-only static Space to avoid paid compute. The Python release package is unchanged.
