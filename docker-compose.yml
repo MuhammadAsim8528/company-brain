@@ -1,0 +1,12 @@
+services:
+  company-brain:
+    build: .
+    ports:
+      - "8765:8765"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+      - ./inbox:/app/inbox
+      - ./exported-skills:/app/exported-skills
+    restart: unless-stopped

@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: company-brain
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: 8765
+      - key: HERMES_SKILLS_DIR
+        value: /app/exported-skills
+      - key: GROQ_API_KEY
+        sync: false
+      - key: WEBHOOK_SECRET
+        generateValue: true

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Company Brain — SkillForge for Hermes</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">☤</div>
+      <div>
+        <h1>Company Brain</h1>
+        <p class="subtitle">Compile tribal knowledge into approved Hermes <code>SKILL.md</code> automations</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="compiler-badge" class="badge">Local Compiler</span>
+      <button id="theme-toggle-btn" class="btn btn-secondary" title="Switch Light / Dark mode">Dark</button>
+      <button id="open-settings-btn" class="btn btn-secondary">Settings</button>
+      <button id="scan-inbox-btn" class="btn btn-secondary">Scan Inbox</button>
+      <button id="open-ingest-btn" class="btn btn-primary">+ Ingest Knowledge</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <div class="filters">
+        <input id="search-input" type="search" placeholder="Search skills..." />
+        <div class="tabs">
+          <button class="tab active" data-status="">All</button>
+          <button class="tab" data-status="pending">Pending</button>
+          <button class="tab" data-status="approved">Approved</button>
+          <button class="tab" data-status="rejected">Rejected</button>
+        </div>
+      </div>
+      <div id="skill-list" class="skill-list"></div>
+    </aside>
+
+    <section id="detail-pane" class="detail-pane">
+      <div class="empty-state">
+        <h2>No skill selected</h2>
+        <p>Click <strong>+ Ingest Knowledge</strong> to paste meeting notes, Slack threads, or SOPs and compile your first Hermes skill.</p>
+        <button id="empty-sample-btn" class="btn btn-secondary">Load Sample SOP</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="ingest-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Ingest Company Knowledge</h2>
+        <button id="close-ingest-btn" class="icon-btn" aria-label="Close">&times;</button>
+      </div>
+      <form id="ingest-form">
+        <label>
+          Workflow Title
+          <input id="ingest-title" type="text" placeholder="e.g. Refund Request Escalation SOP" required />
+        </label>
+        <label>
+          Source Type
+          <select id="ingest-type">
+            <option value="meeting-notes">Meeting Notes</option>
+            <option value="slack-thread">Slack / Chat Export</option>
+            <option value="sop-doc">SOP / Internal Doc</option>
+            <option value="email-thread">Email Thread</option>
+          </select>
+        </label>
+        <label>
+          Upload File (.md, .txt, .json) — optional
+          <input id="ingest-file" type="file" accept=".md,.txt,.json" />
+        </label>
+        <label>
+          Raw Knowledge
+          <textarea id="ingest-content" rows="8" placeholder="Paste messy chat threads, meeting notes, or procedures here..." required></textarea>
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="fill-sample-btn" class="btn btn-ghost">Fill Sample</button>
+          <button type="submit" class="btn btn-primary">Compile Draft Skill</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="settings-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Compiler Settings</h2>
+        <button id="close-settings-btn" class="icon-btn" aria-label="Close">&times;</button>
+      </div>
+      <form id="settings-form">
+        <label>
+          Appearance
+          <select id="setting-theme">
+            <option value="light">Light (Default)</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+        <label style="margin-top:12px;">
+          Provider
+          <select id="setting-provider">
+            <option value="auto">Auto (Groq → OpenAI → Local)</option>
+            <option value="groq">Groq</option>
+            <option value="openai">OpenAI</option>
+            <option value="local">Local Rule Engine (Offline)</option>
+          </select>
+        </label>
+        <label style="margin-top:12px;">
+          Model (auto-fetched from provider API)
+          <div style="display:flex;gap:8px;">
+            <select id="setting-model" style="flex:1;"></select>
+            <button type="button" id="refresh-models-btn" class="btn btn-secondary">Refresh</button>
+          </div>
+        </label>
+        <div id="settings-status" class="source-box" style="margin-top:12px;">Loading key status...</div>
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-primary">Save Settings</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
