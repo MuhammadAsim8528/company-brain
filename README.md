@@ -1,5 +1,7 @@
 # Company Brain
 
+> **Project status:** Experimental preview; active product development is paused. This public repository remains available for experimentation. No production-readiness, ongoing support, or future release schedule is promised. The documented security restrictions still apply.
+
 **Turn operational knowledge into reviewable Agent Skills.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
