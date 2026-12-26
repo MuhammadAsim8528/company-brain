@@ -1,5 +1,13 @@
 # Company Brain
 
+## Project status
+
+**Early preview — maintenance paused.** The existing local knowledge-to-skill compiler and demonstration are preserved as a learning project. Active feature development is paused; no new release, hosted-service uptime, enterprise readiness, or support commitment is implied. Existing documentation and links remain for reproducibility; their current availability has not been reverified in this change.
+
+Use the project locally as documented. Draft skills require human review; the local approval inbox is not an authenticated multi-user service. This status update does not change any application code, published artifacts, hosting configuration or license.
+
+---
+
 **Turn operational knowledge into reviewable Agent Skills.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
